@@ -1,0 +1,6 @@
+{
+  "name": "Ddembe — Uganda yaffe",
+  "description": "Ddembe (Uganda yaffe) — Offline-first Know Your Rights and public safety app in English and Luganda featuring Uganda Constitution rights, personal liability statutes, international accountability mechanisms (ACHPR, EACJ, ICC, UN, IPOD), verified legal aid hotlines, audio evidence recording, SOS alerts, and passcode lock.",
+  "requestFramePermissions": ["microphone", "geolocation", "notifications"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

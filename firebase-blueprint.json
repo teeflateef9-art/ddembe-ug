@@ -1,0 +1,119 @@
+{
+  "entities": {
+    "EmergencyContact": {
+      "title": "EmergencyContact",
+      "description": "Personal emergency or legal aid contact saved by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phone": { "type": "string", "minLength": 4, "maxLength": 30, "pattern": "^[+0-9*# ()\\-]+$" },
+        "relationship": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "isPrimary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "phone", "relationship", "isPrimary", "createdAt", "updatedAt"]
+    },
+    "RecordingMeta": {
+      "title": "RecordingMeta",
+      "description": "Metadata and integrity hash for an audio recording stored offline in IndexedDB.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "scenario": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "durationSec": { "type": "number" },
+        "sizeBytes": { "type": "number" },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "sha256": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "latitude": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "longitude": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "backupStatus": { "type": "string", "enum": ["local-only", "synced"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "scenario",
+        "durationSec",
+        "sizeBytes",
+        "mimeType",
+        "sha256",
+        "notes",
+        "latitude",
+        "longitude",
+        "backupStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SosAlertLog": {
+      "title": "SosAlertLog",
+      "description": "Timestamped SOS panic alert triggered by button, voice command, or test.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "level": { "type": "string", "enum": ["discreet", "caution", "panic", "distress"] },
+        "trigger": { "type": "string", "enum": ["button", "voice", "test"] },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "latitude": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "longitude": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "recipientCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "level", "trigger", "message", "latitude", "longitude", "recipientCount", "createdAt"]
+    },
+    "UserSafetyProfile": {
+      "title": "UserSafetyProfile",
+      "description": "User preferences, completed checklist steps, and bookmarked constitution articles.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "language": { "type": "string", "enum": ["en", "lg"] },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "alarmLevel": { "type": "string", "enum": ["discreet", "caution", "panic", "distress"] },
+        "voiceCommandEnabled": { "type": "boolean" },
+        "voiceKeywords": { "type": "array" },
+        "autoRecordOnSos": { "type": "boolean" },
+        "dailyReminderTime": { "type": "string", "minLength": 0, "maxLength": 10 },
+        "completedSteps": { "type": "array" },
+        "bookmarkedArticles": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "language",
+        "theme",
+        "alarmLevel",
+        "voiceCommandEnabled",
+        "voiceKeywords",
+        "autoRecordOnSos",
+        "dailyReminderTime",
+        "completedSteps",
+        "bookmarkedArticles",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/EmergencyContact" },
+      "description": "Private emergency contacts for a user."
+    },
+    "/users/{userId}/recordings/{recordingId}": {
+      "schema": { "$ref": "#/entities/RecordingMeta" },
+      "description": "Private audio recording metadata and integrity hashes."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/SosAlertLog" },
+      "description": "Private SOS alert history for a user."
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/UserSafetyProfile" },
+      "description": "Private safety preferences and checklist progress."
+    }
+  }
+}

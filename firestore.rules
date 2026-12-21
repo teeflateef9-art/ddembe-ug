@@ -1,0 +1,188 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidContact(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'phone', 'relationship', 'isPrimary', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'phone', 'relationship', 'isPrimary', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.phone is string && data.phone.size() >= 4 && data.phone.size() <= 30
+        && data.phone.matches('^[+0-9*# ()\\-]+$')
+        && data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 40
+        && data.isPrimary is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecording(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'scenario', 'durationSec', 'sizeBytes',
+          'mimeType', 'sha256', 'notes', 'latitude', 'longitude',
+          'backupStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'scenario', 'durationSec', 'sizeBytes',
+          'mimeType', 'sha256', 'notes', 'latitude', 'longitude',
+          'backupStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.scenario is string && data.scenario.size() >= 1 && data.scenario.size() <= 60
+        && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 500000000
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 60
+        && data.sha256 is string && data.sha256.size() <= 128
+        && data.notes is string && data.notes.size() <= 1000
+        && data.latitude is string && data.latitude.size() <= 32
+        && data.longitude is string && data.longitude.size() <= 32
+        && data.backupStatus is string && data.backupStatus in ['local-only', 'synced']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'level', 'trigger', 'message',
+          'latitude', 'longitude', 'recipientCount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'level', 'trigger', 'message',
+          'latitude', 'longitude', 'recipientCount', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.level is string && data.level in ['discreet', 'caution', 'panic', 'distress']
+        && data.trigger is string && data.trigger in ['button', 'voice', 'test']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && data.latitude is string && data.latitude.size() <= 32
+        && data.longitude is string && data.longitude.size() <= 32
+        && data.recipientCount is number && data.recipientCount >= 0 && data.recipientCount <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'language', 'theme', 'alarmLevel',
+          'voiceCommandEnabled', 'voiceKeywords', 'autoRecordOnSos',
+          'dailyReminderTime', 'completedSteps', 'bookmarkedArticles', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'language', 'theme', 'alarmLevel',
+          'voiceCommandEnabled', 'voiceKeywords', 'autoRecordOnSos',
+          'dailyReminderTime', 'completedSteps', 'bookmarkedArticles', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId
+        && data.language is string && data.language in ['en', 'lg']
+        && data.theme is string && data.theme in ['dark', 'light']
+        && data.alarmLevel is string && data.alarmLevel in ['discreet', 'caution', 'panic', 'distress']
+        && data.voiceCommandEnabled is bool
+        && data.voiceKeywords is list && data.voiceKeywords.size() <= 8
+        && (data.voiceKeywords.size() == 0 || data.voiceKeywords[0] is string)
+        && data.autoRecordOnSos is bool
+        && data.dailyReminderTime is string && data.dailyReminderTime.size() <= 10
+        && data.completedSteps is list && data.completedSteps.size() <= 80
+        && (data.completedSteps.size() == 0 || data.completedSteps[0] is string)
+        && data.bookmarkedArticles is list && data.bookmarkedArticles.size() <= 40
+        && (data.bookmarkedArticles.size() == 0 || data.bookmarkedArticles[0] is string)
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/contacts/{contactId} {
+      allow get: if isOwner(userId) && isValidId(contactId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(contactId)
+        && isValidContact(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(contactId)
+        && isValidContact(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'relationship', 'isPrimary', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(contactId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/recordings/{recordingId} {
+      allow get: if isOwner(userId) && isValidId(recordingId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(recordingId)
+        && isValidRecording(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(recordingId)
+        && isValidRecording(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().sha256 == existing().sha256
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'scenario', 'notes', 'backupStatus', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(recordingId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/alerts/{alertId} {
+      allow get: if isOwner(userId) && isValidId(alertId) && existing().ownerId == request.auth.uid;
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(alertId)
+        && isValidAlert(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(alertId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/settings/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId) && docId == 'profile';
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(docId)
+        && docId == 'profile'
+        && isValidProfile(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(docId)
+        && docId == 'profile'
+        && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'language', 'theme', 'alarmLevel', 'voiceCommandEnabled',
+          'voiceKeywords', 'autoRecordOnSos', 'dailyReminderTime',
+          'completedSteps', 'bookmarkedArticles', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(docId) && docId == 'profile';
+    }
+  }
+}
